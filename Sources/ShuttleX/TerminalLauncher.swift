@@ -205,8 +205,25 @@ enum TerminalLauncher {
         throw LaunchError.scriptFailed(message)
     }
 
+    /// Removes C0/C1 control characters, keeping only the three that have a
+    /// real escape below.
+    ///
+    /// AppleScript's `write text` / `do script` feed the string into the
+    /// terminal's *line editor*, not into a shell parser. A stray `Ctrl-U`
+    /// (0x15) clears the line that was typed so far and `Ctrl-C` (0x03) aborts
+    /// it — so a control character inside a host name could discard the `ssh`
+    /// command and leave whatever follows to be executed instead. Quoting
+    /// doesn't help there, because the editing happens before any quoting is
+    /// interpreted.
+    static func withoutControlCharacters(_ text: String) -> String {
+        let keep: Set<Unicode.Scalar> = ["\r", "\n", "\t"]
+        return String(String.UnicodeScalarView(text.unicodeScalars.filter {
+            keep.contains($0) || !CharacterSet.controlCharacters.contains($0)
+        }))
+    }
+
     static func appleScriptEscaped(_ text: String) -> String {
-        text
+        withoutControlCharacters(text)
             .replacingOccurrences(of: "\\", with: "\\\\") // must be first
             .replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "\r", with: "\\r")
@@ -261,7 +278,7 @@ enum TerminalLauncher {
     }
 
     private static func yamlEscaped(_ text: String) -> String {
-        text
+        withoutControlCharacters(text)
             .replacingOccurrences(of: "\\", with: "\\\\") // must be first
             .replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "\r", with: "\\r")

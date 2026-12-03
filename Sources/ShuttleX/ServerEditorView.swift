@@ -223,8 +223,8 @@ struct EntryForm: View {
         } else {
             let host = model.host.trimmingCharacters(in: .whitespaces)
             if host.isEmpty { return "Host or IP is required." }
-            if !HostValidation.isSafe(host) { return "Host contains invalid characters." }
-            if !model.useDefaultUser, !HostValidation.isSafe(model.user) { return "User contains invalid characters." }
+            if !HostValidation.isSafeTarget(host) { return "Host contains invalid characters, or starts with “-”." }
+            if !model.useDefaultUser, !HostValidation.isSafeTarget(model.user) { return "User contains invalid characters, or starts with “-”." }
             if !model.port.isEmpty, Int(model.port) == nil { return "Port must be a number." }
         }
         return nil

@@ -20,7 +20,7 @@ enum SSHConfigParser {
         var props: [String: String] = [:]
 
         func flush() {
-            for alias in currentAliases where !isPattern(alias) {
+            for alias in currentAliases where !isPattern(alias) && HostValidation.isSafeTarget(alias) {
                 hosts.append(makeHost(alias: alias, props: props))
             }
             currentAliases = []
@@ -75,7 +75,9 @@ enum SSHConfigParser {
         } else if let user = props["user"] {
             detail = "\(user)@\(alias)"
         }
-        return SSHHost(name: alias, detail: detail, command: "ssh \(Shell.quote(alias))")
+        // `--` ends ssh's option parsing: a Host alias starting with `-` would
+        // otherwise be read as a flag (e.g. `-oProxyCommand=…`).
+        return SSHHost(name: alias, detail: detail, command: "ssh -- \(Shell.quote(alias))")
     }
 
     private static func isPattern(_ alias: String) -> Bool {

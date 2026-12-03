@@ -4,6 +4,18 @@ All notable changes to ShuttleX are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.3] - 2026-12-03
+
+### Security
+- **A remote inventory could run local commands.** Shell-quoting protects the shell, not `ssh`'s own argument parsing: a host like `-oProxyCommand=…` was passed as one argument and read by `ssh` as an option, which runs a command on *your* machine. Every `ssh` invocation now puts `--` before the target, and a host or user starting with `-` is rejected.
+- **Control characters in a host or user name reached the terminal.** AppleScript's `write text` / `do script` feed the terminal's line editor, where `Ctrl-U` erases the command typed so far — so a crafted entry could discard the `ssh` command and have the rest executed instead. Control characters are now stripped before any terminal script is built.
+- **Validation now runs where the data arrives, not only in the editor.** `HostValidation` was applied to typed input and spreadsheet imports but never to a hand-edited JSON file or a remote inventory — exactly the paths that matter. Entries with an unusable host, user or port (outside 1–65535) are dropped on load and noted in the log.
+
+Thanks to the external security review that pointed at the first two.
+
+### Fixed
+- Syntax errors in the servers file now name the position: *"not valid JSON: unexpected character '\"' in object around line 1, column 23."* 1.17.2 reported these without one, because `localizedDescription` omits it — the underlying error carries it after all.
+
 ## [1.17.2] - 2026-11-16
 
 ### Fixed
@@ -276,6 +288,7 @@ The `1.16.0-beta.1` / `beta.2` prereleases contained a **URL entry type** (openi
 ### Added
 - Initial release. A menu-bar SSH launcher built with SwiftUI (`MenuBarExtra`), pure arm64 for Apple Silicon. Hosts from `~/.ssh/config` or a JSON file; choose your terminal (Terminal, iTerm2, Ghostty, Warp, Alacritty, kitty, WezTerm); open in a new window, tab, or split.
 
+[1.17.3]: https://github.com/DasDuo/ShuttleX/compare/v1.17.2...v1.17.3
 [1.17.2]: https://github.com/DasDuo/ShuttleX/compare/v1.17.1...v1.17.2
 [1.17.1]: https://github.com/DasDuo/ShuttleX/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/DasDuo/ShuttleX/compare/v1.16.0...v1.17.0

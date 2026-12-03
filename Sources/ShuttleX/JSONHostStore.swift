@@ -58,11 +58,26 @@ enum JSONHostStore {
             hostsByName[name, default: []].append(contentsOf: hosts)
         }
 
+        // Entries that can't be turned into a safe command are dropped; say so
+        // in the log rather than letting a server quietly vanish from the menu.
+        var rejected = 0
+        func build(_ entries: [Entry]) -> [SSHHost] {
+            entries.compactMap { entry in
+                let host = makeHost(entry, defaultUser: defaultUser, allowCommands: allowCommands,
+                                    userOverrides: userOverrides, favoriteKeys: favoriteKeys)
+                if host == nil { rejected += 1 }
+                return host
+            }
+        }
+
         if let ungrouped = file.hosts, !ungrouped.isEmpty {
-            add("Servers", ungrouped.map { makeHost($0, defaultUser: defaultUser, allowCommands: allowCommands, userOverrides: userOverrides, favoriteKeys: favoriteKeys) })
+            add("Servers", build(ungrouped))
         }
         for group in file.groups ?? [] {
-            add(group.name, group.hosts.map { makeHost($0, defaultUser: defaultUser, allowCommands: allowCommands, userOverrides: userOverrides, favoriteKeys: favoriteKeys) })
+            add(group.name, build(group.hosts))
+        }
+        if rejected > 0 {
+            panelLog.notice("dropped \(rejected, privacy: .public) entr\(rejected == 1 ? "y" : "ies", privacy: .public) with an unusable host, user or port")
         }
         return order.map { HostGroup(name: $0, hosts: hostsByName[$0]!) }
     }
@@ -76,8 +91,10 @@ enum JSONHostStore {
         return fallback.isEmpty ? nil : fallback
     }
 
+    /// `nil` when the entry can't be turned into a safe `ssh` invocation —
+    /// see the validation below. Callers drop those entries.
     private static func makeHost(_ entry: Entry, defaultUser: String = "", allowCommands: Bool = true,
-                                 userOverrides: [String: String] = [:], favoriteKeys: Set<String> = []) -> SSHHost {
+                                 userOverrides: [String: String] = [:], favoriteKeys: Set<String> = []) -> SSHHost? {
         let tags = entry.tags ?? []
         // A raw command takes over completely — but never from a remote source.
         if allowCommands, let command = entry.command, !command.isEmpty {
@@ -92,14 +109,26 @@ enum JSONHostStore {
         // per-person favorites set (remote source).
         let favorite = (entry.favorite ?? false) || favoriteKeys.contains(serverKey)
         let user = effectiveUser(entry, defaultUser: defaultUser, override: override)
+
+        // Validate here, not just in the editor: a hand-edited file and above
+        // all a remote inventory never pass through the editor's checks. Host
+        // and login name end up in the terminal's input stream, so a control
+        // character or a leading `-` in them is not survivable — drop the entry
+        // rather than build a command we can't vouch for.
+        guard HostValidation.isSafeTarget(host) else { return nil }
+        if let user, !HostValidation.isSafeTarget(user) { return nil }
+        if let port = entry.port, !(1...65535).contains(port) { return nil }
+
         let target = user.map { "\($0)@\(host)" } ?? host
         let remote = allowCommands ? entry.remoteCommand.flatMap { $0.isEmpty ? nil : $0 } : nil
 
-        // Build `ssh [-t] [-p port] user@host [remote-command]`. Everything is
-        // shell-quoted so host/user/command values can't inject shell commands.
+        // Build `ssh [-t] [-p port] -- user@host [remote-command]`. Everything
+        // is shell-quoted so values can't inject shell commands, and `--` ends
+        // ssh's own option parsing so a target can never become a flag.
         var parts = ["ssh"]
         if remote != nil { parts.append("-t") } // TTY, so interactive tools (htop) work
         if let port = entry.port, port != 22 { parts.append("-p"); parts.append(String(port)) }
+        parts.append("--")
         parts.append(Shell.quote(target))
         if let remote { parts.append(Shell.quote(remote)) }
 
@@ -129,8 +158,18 @@ enum JSONHostStore {
             return "\(place(context.codingPath)) has the wrong type (text values need quotes around them)."
         case .valueNotFound(_, let context):
             return "\(place(context.codingPath)) is empty (null); give it a value or remove the field."
-        case .dataCorrupted:
-            let base = "not valid JSON; look for a missing bracket, quote or comma."
+        case .dataCorrupted(let context):
+            // Foundation's own wording is only "The given data was not valid
+            // JSON." — but the underlying NSError usually does name a line and
+            // column, so dig that out instead of leaving people to hunt.
+            var base = "not valid JSON"
+            if let underlying = context.underlyingError as NSError?,
+               let detail = underlying.userInfo["NSDebugDescription"] as? String,
+               !detail.isEmpty {
+                base += ": \(detail.prefix(1).lowercased())\(detail.dropFirst())"
+            } else {
+                base += "; look for a missing bracket, quote or comma."
+            }
             return syntaxHint.map { "\(base) \($0)" } ?? base
         @unknown default:
             return error.localizedDescription
@@ -171,7 +210,7 @@ enum JSONHostStore {
     static func togglingFavorite(in file: File, host: SSHHost, defaultUser: String = "") -> File {
         func flip(_ entries: [Entry]) -> [Entry] {
             entries.map { entry in
-                guard makeHost(entry, defaultUser: defaultUser).id == host.id else { return entry }
+                guard makeHost(entry, defaultUser: defaultUser)?.id == host.id else { return entry }
                 var copy = entry
                 copy.favorite = (entry.favorite == true) ? nil : true
                 return copy
