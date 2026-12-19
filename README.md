@@ -37,7 +37,7 @@ A modern SSH launcher for the macOS menu bar — inspired by the original [SSHMe
 - **Keyboard-friendly**: the search field is focused on open; type to filter, **↑/↓** to pick a result (the list scrolls to follow), **←/→** to jump between groups, and **Enter** to connect — the search clears afterwards
 - **Compact list** (optional, Settings → General): dense rows — server name only, no icon or detail line — for long server lists
 - **Copy the SSH command**: right-click a server to copy its `ssh …` command to the clipboard — to share in chat, paste into another terminal, or drop into a ticket
-- **Open a whole group**: right-click a group header to open all its servers one after another with a configurable stagger — keeps SSH-agent prompts (e.g. Secretive) sequential
+- **Open a whole group**: right-click a group header to open all its servers one after another with a configurable stagger — keeps SSH-agent prompts (e.g. [Secretive](https://github.com/maxgoedjen/Secretive)) sequential; see [SSH agents](https://github.com/DasDuo/ShuttleX/wiki/SSH-agents)
 - **Default SSH user** (JSON / remote sources): a global default login user for entries that don't set their own, overridable per server
 - Optional: launch at login (Settings → General)
 - **Optional update check** (off by default): enable it in Settings to get a hint in the menu when a newer release is on GitHub — it checks the public Releases API at most once a day (no account, no tracking) and links to the download; it never auto-installs
@@ -179,6 +179,8 @@ ShuttleX stands on the shoulders of two projects:
 - [**Shuttle**](https://github.com/fitztrev/shuttle) — the macOS take that popularized the menu-bar + `~/.ssh/config` approach.
 
 The design choices follow from this lineage: a menu-bar dropdown (not a windowed app), `~/.ssh/config` as a first-class source, grouped one-click connections, and a configurable terminal — plus modern additions like search, collapsible groups, table import, version backups, and in-app server management.
+
+Not part of that lineage, but worth naming here: [**Secretive**](https://github.com/maxgoedjen/Secretive) — SSH keys kept in the Mac's Secure Enclave, where they can't be extracted, with every use approved by Touch ID. The two tools divide the job cleanly: ShuttleX decides *where* you connect, Secretive decides *whether* you may — and it is the reason the staggered "open a whole group" action exists at all, because a confirming agent needs its prompts one at a time. See [SSH agents](https://github.com/DasDuo/ShuttleX/wiki/SSH-agents).
 
 The app icon is based on a space-shuttle vector from [Pixabay](https://pixabay.com/vectors/space-shuttle-nasa-rocket-spaceflight-294104/) (Pixabay Content License), recolored and composited.
 
