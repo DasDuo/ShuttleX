@@ -32,25 +32,12 @@ jobs:
       - name: Test
         run: swift test
 
-  # The early warning: whatever GitHub currently calls "latest". Advisory only —
-  # the macos-latest pool is not always schedulable, and a missing runner must
-  # not look like a broken build.
-  toolchain-latest:
-    name: Build on macos-latest (advisory)
-    runs-on: macos-latest
-    continue-on-error: true
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - name: Show toolchain
-        run: |
-          sw_vers
-          swift --version
-          xcodebuild -version
-      - name: Build (arm64)
-        run: swift build -c release --arch arm64
-      - name: Test
-        run: swift test
+  # No macos-latest job here, on purpose. It was tried three times and never got
+  # a runner — GitHub cancelled it after 15 minutes each time, and a cancelled
+  # job fails the run even with continue-on-error, so the monthly report would
+  # be permanently red. A report you learn to ignore is worse than none.
+  # The image above therefore needs bumping by hand when a newer one appears;
+  # GitHub announces image retirements by email and in the run logs.
 
   cask:
     name: Homebrew cask matches the latest release
