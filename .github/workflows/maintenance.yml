@@ -1,0 +1,69 @@
+name: Monthly maintenance
+
+# ShuttleX is feature-complete, so nothing gets pushed for months at a time —
+# which means CI never runs and a broken toolchain, SDK or Homebrew cask would
+# only surface the next time a release is actually needed (i.e. under pressure).
+# This job watches for that in the background.
+
+on:
+  schedule:
+    # 1st of each month, 06:00 UTC
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    name: Build on the current macOS runner
+    # Deliberately NOT pinned like ci.yml: this job exists to find out early
+    # when a new macOS image, Xcode or Swift version breaks the build.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show toolchain
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version
+      - name: Build (arm64)
+        run: swift build -c release --arch arm64
+      - name: Test
+        run: swift test
+
+  cask:
+    name: Homebrew cask matches the latest release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare tap cask against the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" \
+                     --json tagName --jq '.tagName' | sed 's/^v//')
+          cask=$(curl -fsSL \
+                   https://raw.githubusercontent.com/DasDuo/homebrew-tap/main/Casks/shuttlex.rb \
+                   | sed -n 's/^  version "\(.*\)"/\1/p')
+
+          echo "latest release: ${latest:-<none>}"
+          echo "cask version:   ${cask:-<none>}"
+
+          if [ -z "$latest" ] || [ -z "$cask" ]; then
+            echo "::error::Could not read one of the two versions."
+            exit 1
+          fi
+
+          if [ "$latest" != "$cask" ]; then
+            echo "::error::Homebrew cask is at $cask but the latest release is $latest."
+            echo "Most likely the cask bump in release.yml failed — it is marked"
+            echo "continue-on-error, so the release itself still went green."
+            echo "Check that HOMEBREW_TAP_TOKEN exists and has Contents:write on"
+            echo "DasDuo/homebrew-tap (it expires 2027-06-17), then bump the cask"
+            echo "manually as described in RELEASING.md."
+            exit 1
+          fi
+
+          echo "Cask and latest release agree on $latest."
