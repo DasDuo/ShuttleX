@@ -15,11 +15,31 @@ permissions:
   contents: read
 
 jobs:
+  # The dependable monthly heartbeat: same image ci.yml uses, so a red run here
+  # really means the project stopped building — not that a runner was missing.
   toolchain:
-    name: Build on the current macOS runner
-    # Deliberately NOT pinned like ci.yml: this job exists to find out early
-    # when a new macOS image, Xcode or Swift version breaks the build.
+    name: Build on the pinned macOS image
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show toolchain
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version
+      - name: Build (arm64)
+        run: swift build -c release --arch arm64
+      - name: Test
+        run: swift test
+
+  # The early warning: whatever GitHub currently calls "latest". Advisory only —
+  # the macos-latest pool is not always schedulable, and a missing runner must
+  # not look like a broken build.
+  toolchain-latest:
+    name: Build on macos-latest (advisory)
     runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Show toolchain
