@@ -341,6 +341,18 @@ possible.
 
 **CI** runs build and tests on every push.
 
+**A monthly scheduled run** (`maintenance.yml`) exists because a finished project gets no
+pushes, so CI would never run and breakage would surface only the next time a release is
+actually needed — i.e. under pressure. It builds and tests on the pinned macOS image, and
+compares the Homebrew cask's version against the latest release, because the cask bump in
+`release.yml` is `continue-on-error` and a failed one leaves a green release behind.
+
+Two caveats are worth knowing. The macOS image is pinned rather than `macos-latest`: the
+latter never got a runner in three attempts and was cancelled after 15 minutes each time,
+and a cancelled job fails the run even with `continue-on-error`, so the report would have
+been permanently red. And GitHub disables scheduled workflows after 60 days without repo
+activity — expect that to happen here, and treat the notification email as its own signal.
+
 **Release automation** (`release.yml`, triggered by a `vX.Y.Z` tag):
 
 1. A guard fails the run unless `Info.plist` matches the tag *and* `CHANGELOG.md` has a
