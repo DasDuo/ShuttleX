@@ -14,7 +14,7 @@ A modern SSH launcher for the macOS menu bar — inspired by the original [SSHMe
   <img src="docs/screenshots/settings-general.png" alt="ShuttleX settings — global hotkey, server tags, launch at login, update check" width="255" valign="top">
 </p>
 
-📖 Full documentation is in the [**Wiki**](https://github.com/DasDuo/ShuttleX/wiki) · version history in the [**Changelog**](CHANGELOG.md).
+📖 Full documentation is in the [**Wiki**](https://github.com/DasDuo/ShuttleX/wiki) · version history in the [**Changelog**](CHANGELOG.md) · the design thinking in the [**Concept**](docs/CONCEPT.md).
 
 ## Features
 
